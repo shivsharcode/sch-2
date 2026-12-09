@@ -1,0 +1,11 @@
+.git
+.env
+.session
+private_data
+output
+data
+*secret*.json
+google_web_client.json
+__pycache__
+.venv
+my-env-scheduler

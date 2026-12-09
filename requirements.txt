@@ -1,0 +1,13 @@
+beautifulsoup4>=4.12,<5
+pandas>=2.2,<3
+requests>=2.32,<3
+python-dotenv>=1.0,<2
+pytest>=8,<9
+playwright>=1.48,<2
+google-api-python-client>=2.150,<3
+google-auth-httplib2>=0.2,<1
+google-auth-oauthlib>=1.2,<2
+Flask>=3.1,<4
+cryptography>=44
+APScheduler>=3.10,<4
+gunicorn>=23; platform_system != "Windows"

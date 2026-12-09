@@ -1,0 +1,54 @@
+# Environment variables
+.env
+.env.*
+.env.example
+
+# Authentication and credentials
+.session/
+client_secret*.json
+credentials.json
+google_token.json
+token.json
+
+# Virtual environments
+.venv/
+venv/
+my-env-scheduler/
+
+# Python cache
+__pycache__/
+.pytest_cache/
+*.py[cod]
+
+# Runtime databases
+*.sqlite3
+*.sqlite
+*.db
+
+# Extracted scheduler data
+data/*_monthwise_live.html
+output/
+
+# IDE settings
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Test coverage
+.coverage
+htmlcov/
+# coverage.xmlprivate_data/
+google_web_client.json
+
+
+
+.env
+.env.*
+!.env.example
+
+coverage.xml
+private_data/
+google_web_client.json
