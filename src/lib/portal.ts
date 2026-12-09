@@ -236,7 +236,7 @@ export async function verifyPortalCredentials(
   return { sid };
 }
 
-/** Log in, fetch prev/current/next IST months, and parse all schedule events. */
+/** Log in, fetch current and next 2 IST months, and parse all schedule events. */
 export async function extractPortalSchedule(
   email: string,
   password: string,

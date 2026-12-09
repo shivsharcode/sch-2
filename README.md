@@ -54,7 +54,7 @@ npm run build
 
 ## Sync Rules & Limitations
 
-- Syncs previous, current, and next months in `Asia/Kolkata`.
+- Syncs the current month and the next 2 months in `Asia/Kolkata`.
 - Lectures are fixed at 75 minutes; exam end times are unspecified in the source and use a 60-minute calendar placeholder.
 - Explicit cancellations delete previously synced Google Calendar events; missing records are retained to avoid data loss on partial portal responses.
 - Institutional verification challenges (CAPTCHA/MFA) are not bypassed.

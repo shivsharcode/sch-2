@@ -99,8 +99,11 @@ describe("schedule-parser", () => {
     ).toThrow();
   });
 
-  it("computes sync months across year boundaries", () => {
-    const months = getSyncMonths({ year: 2027, month: 1, day: 15 }).map(formatIsoDate);
-    expect(months).toEqual(["2026-12-01", "2027-01-01", "2027-02-01"]);
+  it("computes current plus next 2 sync months across year boundaries", () => {
+    const decMonths = getSyncMonths({ year: 2026, month: 12, day: 15 }).map(formatIsoDate);
+    expect(decMonths).toEqual(["2026-12-01", "2027-01-01", "2027-02-01"]);
+
+    const janMonths = getSyncMonths({ year: 2027, month: 1, day: 15 }).map(formatIsoDate);
+    expect(janMonths).toEqual(["2027-01-01", "2027-02-01", "2027-03-01"]);
   });
 });

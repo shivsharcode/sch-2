@@ -130,15 +130,21 @@ export function nowIstIsoMinutes(now = new Date()): string {
   return `${yyyy}-${mm}-${dd}T${hh}:${min}+05:30`;
 }
 
-/** Return [previousMonthFirst, currentMonthFirst, nextMonthFirst] in IST. */
+function addMonthsFirstDay(base: SimpleDate, offsetMonths: number): SimpleDate {
+  const zeroBasedMonth = base.month - 1 + offsetMonths;
+  const year = base.year + Math.floor(zeroBasedMonth / 12);
+  const month = (((zeroBasedMonth % 12) + 12) % 12) + 1;
+  return { year, month, day: 1 };
+}
+
+/** Return [currentMonthFirst, nextMonthFirst, twoMonthsAheadFirst] in IST. */
 export function getSyncMonths(today?: SimpleDate): [SimpleDate, SimpleDate, SimpleDate] {
   const base = today ?? todayInIst();
-  const currentFirst: SimpleDate = { year: base.year, month: base.month, day: 1 };
-  const prevLast = addDays(currentFirst, -1);
-  const prevFirst: SimpleDate = { year: prevLast.year, month: prevLast.month, day: 1 };
-  const nextApprox = addDays(currentFirst, 32);
-  const nextFirst: SimpleDate = { year: nextApprox.year, month: nextApprox.month, day: 1 };
-  return [prevFirst, currentFirst, nextFirst];
+  return [
+    addMonthsFirstDay(base, 0),
+    addMonthsFirstDay(base, 1),
+    addMonthsFirstDay(base, 2),
+  ];
 }
 
 export function formatMonthLabel(d: SimpleDate): string {
