@@ -150,12 +150,15 @@ function remoteMatchesPayload(
 
 async function runWithConcurrency<T>(
   tasks: Array<() => Promise<T>>,
-  concurrency = 5
+  concurrency = 2
 ): Promise<T[]> {
   const results: T[] = new Array(tasks.length);
   let cursor = 0;
 
-  async function worker(): Promise<void> {
+  async function worker(workerIndex: number): Promise<void> {
+    if (workerIndex > 0) {
+      await new Promise((r) => setTimeout(r, workerIndex * 60));
+    }
     while (cursor < tasks.length) {
       const idx = cursor++;
       results[idx] = await tasks[idx]();
@@ -164,7 +167,7 @@ async function runWithConcurrency<T>(
 
   const workers = Array.from(
     { length: Math.min(concurrency, tasks.length) },
-    () => worker()
+    (_, i) => worker(i)
   );
   await Promise.all(workers);
   return results;
@@ -252,7 +255,7 @@ export async function reconcile(
     }
   }
 
-  await runWithConcurrency(operations, 5);
+  await runWithConcurrency(operations, 2);
   return counts;
 }
 
@@ -270,15 +273,18 @@ export async function runAccountSync(
 
   await updateAccount(uid, { status: "Synchronizing" });
 
+  let stage = "decrypt";
   try {
     const email = decryptField(row.email);
     const password = decryptField(row.password);
 
+    stage = "portal extract";
     const { sid, events } = await extractPortalSchedule(email, password);
     if (sid !== row.sid) {
       throw new Error("Scheduler identity changed");
     }
 
+    stage = "Google token";
     const { accessToken, updatedTokenJson } = await refreshGoogleTokenIfNeeded(
       decryptField(row.token),
       originFallback
@@ -290,10 +296,12 @@ export async function runAccountSync(
     const client = createGoogleCalendarClient(accessToken);
     let calendarId = row.calendar;
     if (!calendarId) {
+      stage = "calendar create";
       calendarId = await client.createCalendar(WEB_CALENDAR_NAME, TIME_ZONE);
       await updateAccount(uid, { calendar: calendarId });
     }
 
+    stage = "calendar sync";
     const counts = await reconcile(client, calendarId, sid, events);
     const lastSync = nowIstIsoMinutes();
     await updateAccount(uid, {
@@ -303,10 +311,13 @@ export async function runAccountSync(
     });
 
     return { status: "Synced", counts, lastSync };
-  } catch {
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[sync] failed at stage="${stage}" sid=${row.sid}: ${message}`);
+    const failureStatus = `Sync failed (${stage}) — retry or reconnect account`;
     await updateAccount(uid, {
-      status: "Sync failed — retry or reconnect account",
+      status: failureStatus,
     });
-    return { status: "Sync failed — retry or reconnect account" };
+    return { status: failureStatus };
   }
 }

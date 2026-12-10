@@ -139,26 +139,52 @@ export async function fetchMonthwiseHtml(
   }
 
   const url = buildMonthwiseUrl(referenceDate, studentId, institutionId, academicSessionId);
-  const { response, text } = await fetchWithRedirects(fetchImpl, jar, url, {
-    method: "POST",
-    headers: {
-      Referer: `${BASE_URL}/Home/MyCalendar`,
-      Origin: BASE_URL,
-      "X-Requested-With": "XMLHttpRequest",
-    },
-  });
+  let lastError: Error | null = null;
 
-  if (!response.ok) {
-    throw new Error(`Month-wise request failed: HTTP ${response.status}`);
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const { response, text } = await fetchWithRedirects(fetchImpl, jar, url, {
+        method: "POST",
+        headers: {
+          Referer: `${BASE_URL}/Home/MyCalendar`,
+          Origin: BASE_URL,
+          "X-Requested-With": "XMLHttpRequest",
+        },
+      });
+
+      if (!response.ok) {
+        const err = new Error(`Month-wise request failed: HTTP ${response.status}`);
+        if (attempt < 2 && response.status >= 500) {
+          lastError = err;
+          await new Promise((r) => setTimeout(r, 400));
+          continue;
+        }
+        throw err;
+      }
+
+      if (!text.includes("cnt-month")) {
+        throw new Error(
+          "Response did not contain Month-wise calendar HTML. The session may have expired or the response format changed."
+        );
+      }
+
+      return text;
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      const isTransient =
+        error.name === "TimeoutError" ||
+        error.name === "AbortError" ||
+        error instanceof TypeError;
+      if (attempt < 2 && isTransient) {
+        lastError = error;
+        await new Promise((r) => setTimeout(r, 400));
+        continue;
+      }
+      throw error;
+    }
   }
 
-  if (!text.includes("cnt-month")) {
-    throw new Error(
-      "Response did not contain Month-wise calendar HTML. The session may have expired or the response format changed."
-    );
-  }
-
-  return text;
+  throw lastError ?? new Error("Month-wise request failed.");
 }
 
 async function authenticatePortal(

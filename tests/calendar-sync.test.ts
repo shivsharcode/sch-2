@@ -4,7 +4,10 @@ import {
   reconcile,
   stableIdentity,
 } from "../src/lib/calendar-sync";
-import type { CalendarClient } from "../src/lib/google";
+import {
+  createGoogleCalendarClient,
+  type CalendarClient,
+} from "../src/lib/google";
 import type { ScheduleEvent } from "../src/lib/schedule-parser";
 
 function makeLecture(overrides: Partial<ScheduleEvent> = {}): ScheduleEvent {
@@ -136,5 +139,39 @@ describe("calendar-sync", () => {
     await expect(reconcile(client, "cal-1", 123, [e1, e2])).rejects.toThrow(
       /Ambiguous source identity/
     );
+  });
+
+  it("retries Google Calendar API rate-limit 403/429 errors and ignores 404 on delete", async () => {
+    let calls = 0;
+    const mockFetch: typeof fetch = async (_input, init) => {
+      calls += 1;
+      if (init?.method === "POST") {
+        if (calls === 1) {
+          return new Response(
+            JSON.stringify({ error: { errors: [{ reason: "userRateLimitExceeded" }] } }),
+            { status: 403 }
+          );
+        }
+        if (calls === 2) {
+          return new Response("Too Many Requests", {
+            status: 429,
+            headers: { "Retry-After": "0" },
+          });
+        }
+        return new Response(JSON.stringify({ id: "evt-created" }), { status: 200 });
+      }
+      if (init?.method === "DELETE") {
+        return new Response("Not Found", { status: 404 });
+      }
+      return new Response("Unexpected", { status: 500 });
+    };
+
+    const client = createGoogleCalendarClient("tok", mockFetch);
+    await expect(
+      client.insertEvent("cal-1", buildGoogleEvent(makeLecture()))
+    ).resolves.toBeUndefined();
+    expect(calls).toBe(3);
+
+    await expect(client.deleteEvent("cal-1", "missing-evt")).resolves.toBeUndefined();
   });
 });

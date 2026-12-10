@@ -237,10 +237,40 @@ export async function refreshGoogleTokenIfNeeded(
   };
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isRetryableGoogleError(status: number, bodyText: string): boolean {
+  if (status === 429 || (status >= 500 && status <= 599)) {
+    return true;
+  }
+  if (status === 403) {
+    return /rateLimitExceeded|userRateLimitExceeded|quotaExceeded/i.test(bodyText);
+  }
+  return false;
+}
+
+function parseRetryAfterMs(res: Response): number | null {
+  const header = res.headers.get("retry-after");
+  if (!header) return null;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return seconds * 1000;
+  }
+  const dateMs = Date.parse(header);
+  if (!Number.isNaN(dateMs)) {
+    return Math.max(0, dateMs - Date.now());
+  }
+  return null;
+}
+
 async function googleApiFetch<T>(
   accessToken: string,
   path: string,
-  init: RequestInit = {}
+  init: RequestInit = {},
+  fetchImpl: typeof fetch = fetch,
+  maxAttempts = 5
 ): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${accessToken}`);
@@ -248,31 +278,75 @@ async function googleApiFetch<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  const res = await fetch(`${GOOGLE_CALENDAR_API}${path}`, {
-    ...init,
-    headers,
-    signal: init.signal ?? AbortSignal.timeout(20_000),
-  });
+  let lastError: Error | null = null;
 
-  if (res.status === 204) {
-    return undefined as T;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetchImpl(`${GOOGLE_CALENDAR_API}${path}`, {
+        ...init,
+        headers,
+        signal: init.signal ?? AbortSignal.timeout(20_000),
+      });
+
+      if (res.status === 204) {
+        return undefined as T;
+      }
+
+      const text = await res.text();
+      if (res.ok) {
+        return (text ? JSON.parse(text) : undefined) as T;
+      }
+
+      // Ignore missing events on DELETE (already deleted remotely).
+      if ((init.method ?? "GET").toUpperCase() === "DELETE" && (res.status === 404 || res.status === 410)) {
+        return undefined as T;
+      }
+
+      const err = new Error(`Google Calendar API error (${res.status}): ${text}`);
+      if (attempt < maxAttempts && isRetryableGoogleError(res.status, text)) {
+        const retryAfter = parseRetryAfterMs(res);
+        const backoff = retryAfter ?? 350 * 2 ** (attempt - 1) + Math.floor(Math.random() * 250);
+        await sleep(Math.min(backoff, 8_000));
+        lastError = err;
+        continue;
+      }
+
+      throw err;
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      const isAbortOrNetwork =
+        error.name === "TimeoutError" ||
+        error.name === "AbortError" ||
+        error instanceof TypeError;
+
+      if (attempt < maxAttempts && isAbortOrNetwork) {
+        const backoff = 350 * 2 ** (attempt - 1) + Math.floor(Math.random() * 250);
+        await sleep(Math.min(backoff, 8_000));
+        lastError = error;
+        continue;
+      }
+      throw error;
+    }
   }
 
-  const text = await res.text();
-  if (!res.ok) {
-    throw new Error(`Google Calendar API error (${res.status}): ${text}`);
-  }
-
-  return (text ? JSON.parse(text) : undefined) as T;
+  throw lastError ?? new Error("Google Calendar API request failed after retries.");
 }
 
-export function createGoogleCalendarClient(accessToken: string): CalendarClient {
+export function createGoogleCalendarClient(
+  accessToken: string,
+  fetchImpl: typeof fetch = fetch
+): CalendarClient {
   return {
     async createCalendar(summary: string, timeZone: string): Promise<string> {
-      const created = await googleApiFetch<{ id: string }>(accessToken, "/calendars", {
-        method: "POST",
-        body: JSON.stringify({ summary, timeZone }),
-      });
+      const created = await googleApiFetch<{ id: string }>(
+        accessToken,
+        "/calendars",
+        {
+          method: "POST",
+          body: JSON.stringify({ summary, timeZone }),
+        },
+        fetchImpl
+      );
       return created.id;
     },
 
@@ -295,7 +369,9 @@ export function createGoogleCalendarClient(accessToken: string): CalendarClient 
           nextPageToken?: string;
         }>(
           accessToken,
-          `/calendars/${encodeURIComponent(calendarId)}/events?${params.toString()}`
+          `/calendars/${encodeURIComponent(calendarId)}/events?${params.toString()}`,
+          {},
+          fetchImpl
         );
 
         if (result.items) {
@@ -315,7 +391,8 @@ export function createGoogleCalendarClient(accessToken: string): CalendarClient 
         {
           method: "POST",
           body: JSON.stringify(payload),
-        }
+        },
+        fetchImpl
       );
     },
 
@@ -330,7 +407,8 @@ export function createGoogleCalendarClient(accessToken: string): CalendarClient 
         {
           method: "PUT",
           body: JSON.stringify(payload),
-        }
+        },
+        fetchImpl
       );
     },
 
@@ -338,7 +416,8 @@ export function createGoogleCalendarClient(accessToken: string): CalendarClient 
       await googleApiFetch(
         accessToken,
         `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
-        { method: "DELETE" }
+        { method: "DELETE" },
+        fetchImpl
       );
     },
   };
