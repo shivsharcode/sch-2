@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 export interface PublicAccount {
@@ -47,10 +48,10 @@ export default function DashboardClient({
 
   useEffect(() => {
     if (!csrf) {
-      ensureCsrf().catch(() => {});
+      ensureCsrf().catch(() => { });
     }
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      navigator.serviceWorker.register("/sw.js").catch(() => { });
     }
   }, [csrf, ensureCsrf]);
 
@@ -80,11 +81,11 @@ export default function DashboardClient({
         setAccount((prev) =>
           prev
             ? {
-                ...prev,
-                status: data.status ?? prev.status,
-                counts: data.counts ?? prev.counts,
-                lastSync: data.lastSync ?? prev.lastSync,
-              }
+              ...prev,
+              status: data.status ?? prev.status,
+              counts: data.counts ?? prev.counts,
+              lastSync: data.lastSync ?? prev.lastSync,
+            }
             : prev
         );
       }
@@ -215,10 +216,10 @@ export default function DashboardClient({
     account?.status === "Synchronizing";
 
   return (
-    <main>
+    <main className={!account ? "login-page" : undefined}>
       <header>
         <span>IIM AMRITSAR · STUDENT TOOL</span>
-        <h1>Campus Calendar</h1>
+        <h1>Campus Calendar Sync</h1>
         <p>Your academic schedule, automatically in Google Calendar.</p>
       </header>
 
@@ -266,15 +267,17 @@ export default function DashboardClient({
                 disabled={busy !== null}
               />
               <span>
-                I authorize encrypted storage of my scheduler credentials for daily
-                synchronization.
+                I agree with the <Link href="/privacy">Privacy Policy</Link> and <Link href="/terms">Terms of Service</Link>
               </span>
             </label>
+            
+           
+
             <button type="submit" disabled={busy !== null}>
               {busy ?? "Connect scheduler"}
             </button>
           </form>
-          <p className="muted">Use only your own account. This is an unofficial pilot.</p>
+          {/* <p className="muted">Use only your own account. This is an unofficial pilot.</p> */}
         </section>
       ) : (
         <>
@@ -353,7 +356,14 @@ export default function DashboardClient({
         </>
       )}
 
-      <footer>Lectures 75 min · Exams assumed 60 min · Asia/Kolkata</footer>
+      <footer>
+        {/* <div>Lectures 75 min · Exams assumed 60 min · Asia/Kolkata</div> */}
+        {/* <div className="footer-links">
+          <Link href="/privacy">Privacy Policy</Link>
+          <span aria-hidden="true">·</span>
+          <Link href="/terms">Terms of Service</Link>
+        </div> */}
+      </footer>
     </main>
   );
 }
