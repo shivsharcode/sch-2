@@ -139,7 +139,7 @@ export default function DashboardClient({
         setAccount({
           sid: data.sid,
           googleConnected: false,
-          status: "Connect Google Calendar",
+          status: "Connect to IIM Amritsar's Google Calendar",
           lastSync: null,
           counts: {},
         });
