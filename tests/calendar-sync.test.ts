@@ -58,12 +58,12 @@ describe("calendar-sync", () => {
     expect(payload.summary).toBe("Marketing Management — AMM");
   });
 
-  it("builds 60-minute placeholder exam payloads", () => {
+  it("builds 150-minute placeholder exam payloads", () => {
     const payload = buildGoogleEvent(makeExam());
     expect(payload.summary).toBe("ET-FOM");
     expect(payload.start.dateTime).toBe("2026-12-20T09:30:00+05:30");
-    expect(payload.end.dateTime).toBe("2026-12-20T10:30:00+05:30");
-    expect(payload.description).toContain("default duration of 60 minutes");
+    expect(payload.end.dateTime).toBe("2026-12-20T12:00:00+05:30");
+    expect(payload.description).toContain("default duration of 150 minutes");
   });
 
   it("keeps lecture identity stable across reschedules", () => {

@@ -48,7 +48,7 @@ export default function TermsPage() {
           </li>
           <li>
             Examination end times are not provided by the Month-wise portal view and default
-            to a 60-minute placeholder in Google Calendar; always verify actual exam
+            to a 150-minute placeholder in Google Calendar; always verify actual exam
             timings from official institute notices.
           </li>
           <li>

@@ -357,7 +357,7 @@ export default function DashboardClient({
       )}
 
       <footer>
-        {/* <div>Lectures 75 min · Exams assumed 60 min · Asia/Kolkata</div> */}
+        {/* <div>Lectures 75 min · Exams assumed 150 min · Asia/Kolkata</div> */}
         {/* <div className="footer-links">
           <Link href="/privacy">Privacy Policy</Link>
           <span aria-hidden="true">·</span>

@@ -102,10 +102,10 @@ export function buildGoogleEvent(event: ScheduleEvent): GoogleCalendarEventPaylo
   let description = descriptionParts.join("\n");
 
   if (eventType === "EXAM") {
-    endDateTime = addMinutesIstDateTime(event.event_date, event.start_time, 60);
+    endDateTime = addMinutesIstDateTime(event.event_date, event.start_time, 150);
     description +=
       "\nEnd time: Not specified by the scheduler. " +
-      "A default duration of 60 minutes has been assumed " +
+      "A default duration of 150 minutes has been assumed " +
       "for calendar display purposes. " +
       "Please verify the actual examination duration.";
   } else {
