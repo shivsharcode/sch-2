@@ -49,7 +49,7 @@ export async function POST(request: Request) {
       email: encryptField(email),
       password: encryptField(password),
       sid,
-      status: "Connect Google Calendar",
+      status: "Connect to IIM Amritsar Google Calendar",
     });
 
     const nextCsrf = generateToken(32);
