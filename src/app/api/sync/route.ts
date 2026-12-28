@@ -4,7 +4,7 @@ import { getAccount } from "@/lib/db";
 import { getSession, verifyCsrf } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   const { session, isNew } = await getSession();
